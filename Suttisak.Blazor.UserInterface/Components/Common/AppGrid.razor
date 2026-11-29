@@ -13,6 +13,7 @@
                    Items="@(UsesTrackingProvider ? null : Items)"
                    ItemsProvider="@EffectiveItemsProvider"
                    Pagination="@Pagination"
+                   QueryParameterNameOptions="@QueryParameterNameOptions"
                    Virtualize="@Virtualize"
                    ItemSize="@ItemSize"
                    OverscanCount="@OverscanCount"
@@ -28,11 +29,11 @@
                     <HeaderTemplate>
                         @if (CanSelectMultiple)
                         {
-                            <input class="app-grid__checkbox" type="checkbox"
+                            @RenderProviderContent(@<input class="app-grid__checkbox" type="checkbox"
                                    aria-label="@SelectAllLabel"
                                    checked="@AreVisibleRowsSelected"
                                    disabled="@(!HasSelectableRows)"
-                                   @onchange="SetVisibleRowsSelectedAsync" />
+                                   @onchange="SetVisibleRowsSelectedAsync" />)
                         }
                     </HeaderTemplate>
                     <ChildContent>
@@ -49,6 +50,7 @@
     </CascadingValue>
     </div>
 
+    @RenderProviderContent(@<text>
     @if (CompactLayout == AppGridCompactLayout.Cards)
     {
         <div class="app-grid__cards-view">
@@ -102,12 +104,14 @@
     {
         <div class="app-grid__empty">@EmptyContent</div>
     }
+    </text>)
 </div>
 
 @code {
     private readonly HashSet<object> _selectedKeys = [];
     private readonly Dictionary<object, TGridItem> _selectedItemsByKey = [];
     private QuickGrid<TGridItem>? _grid;
+    private event Action? ProviderStateChanged;
     private GridItemsProvider<TGridItem>? _trackingItemsProvider;
     private IReadOnlyList<TGridItem> _lastProviderRows = [];
     private int? _lastProviderTotalItemCount;
@@ -123,6 +127,8 @@
     [Parameter] public IQueryable<TGridItem>? Items { get; set; }
     [Parameter] public GridItemsProvider<TGridItem>? ItemsProvider { get; set; }
     [Parameter] public PaginationState? Pagination { get; set; }
+    /// <summary>Use a distinct query prefix for each grid that shares a page.</summary>
+    [Parameter] public QueryParameterNameOptions QueryParameterNameOptions { get; set; } = new();
     [Parameter] public bool Virtualize { get; set; }
     [Parameter] public float ItemSize { get; set; } = 44;
     [Parameter] public int OverscanCount { get; set; } = 3;
@@ -224,7 +230,7 @@
         _sortAscending = request.SortByColumn is null || request.SortByAscending;
         _activeLoads++;
         _loading = true;
-        await InvokeAsync(StateHasChanged);
+        ProviderStateChanged?.Invoke();
 
         try
         {
@@ -241,7 +247,7 @@
         {
             _activeLoads = Math.Max(0, _activeLoads - 1);
             _loading = _activeLoads > 0;
-            await InvokeAsync(StateHasChanged);
+            ProviderStateChanged?.Invoke();
         }
     }
 

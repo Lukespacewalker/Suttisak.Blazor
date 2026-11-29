@@ -44,7 +44,7 @@ test('cards sort, paginate, select and retain state and focus across resize', as
   await expect(page.locator('.app-grid')).toBeFocused();
   await expect(page.getByRole('checkbox', { name: 'Select row 1043', exact: true })).toBeChecked();
   await expect(page.locator('.app-grid-paginator [aria-current="page"]')).toHaveText('2');
-  await page.getByRole('button', { name: 'ID', exact: true }).focus();
+  await page.getByRole('link', { name: 'ID', exact: true }).focus();
   await page.locator('.component-specimen__demo').evaluate(el => { el.style.width = '360px'; });
   await expect(page.locator('.app-grid__cards-view')).toBeVisible();
   await expect(page.locator('.app-grid')).toBeFocused();

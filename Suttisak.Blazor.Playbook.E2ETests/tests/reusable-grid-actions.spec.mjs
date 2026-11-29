@@ -81,7 +81,7 @@ test('virtualized select-all exports a bounded window after scrolling', async ({
 
 test('sorted select-all exports exactly the visible records', async ({ page }) => {
   await page.goto('/components/app-grid');
-  await page.getByRole('button', { name: 'ID', exact: true }).click();
+  await page.getByRole('link', { name: 'ID', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Select all visible rows' }).check();
   const table = page.getByRole('table', { name: 'Playbook records table' });
   await expect(table.locator('tbody tr.is-selected')).toHaveCount(3);

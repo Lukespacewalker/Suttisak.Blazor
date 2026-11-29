@@ -78,7 +78,7 @@ public static class PlaybookComponentCatalog
             ["AppGridShell"] = "Grid framing surface with controls that adapt to the available shell width, an opt-in named and keyboard-focusable scroll region, and embedded loading, empty, and error feedback.",
             ["AppActionMenu"] = "Compact action disclosure with keyboard focus and a popup above scrolling containers.",
             ["AppGridSelectionToolbar"] = "Named group for the selection summary, Tab-navigable batch actions, and a clear-selection callback.",
-            ["AppGrid"] = "Typed data grid with virtualized tables or opt-in paged cards in narrow containers. Includes comparison, record-card, and summary-detail examples.",
+            ["AppGrid"] = "Typed data grid with linkable column sorting, virtualized tables, and paged cards in narrow containers. Grids on the same page can use distinct sort query parameters.",
             ["AppGridPaginator"] = "Accessible numbered page window, result range, and page-size selector using shared PaginationState; custom summaries and optional numeric entry remain supported.",
             ["AppGridPropertyColumn"] = "Typed AppGrid column that reads and formats one item property.",
             ["AppGridTemplateColumn"] = "Typed AppGrid column that delegates each cell to application-owned markup.",

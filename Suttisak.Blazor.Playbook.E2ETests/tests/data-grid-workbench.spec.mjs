@@ -24,7 +24,20 @@ test('data grid sorting and pagination execute against the live grid', async ({ 
 
   const table = page.getByRole('table', { name: 'Playbook records table' });
   await expect(table.locator('tbody tr')).toHaveCount(3);
-  await page.getByRole('button', { name: 'ID', exact: true }).click();
+  const idSort = table.getByRole('link', { name: 'ID', exact: true });
+  await expect(table.getByRole('columnheader', { name: 'Actions' }).getByRole('link')).toHaveCount(0);
+  await idSort.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/[?&]sort=ID&direction=asc/);
+  await expect(table.locator('tbody tr').first()).toContainText('1043');
+  await idSort.click();
+  await expect(table.locator('tbody tr').first()).toContainText('1048');
+  await page.goBack();
+  await expect(table.locator('tbody tr').first()).toContainText('1043');
+  await page.goForward();
+  await expect(table.locator('tbody tr').first()).toContainText('1048');
+  await page.goBack();
+  await page.reload();
   await expect(table.locator('tbody tr').first()).toContainText('1043');
 
   await page.getByRole('button', { name: 'Next' }).click();

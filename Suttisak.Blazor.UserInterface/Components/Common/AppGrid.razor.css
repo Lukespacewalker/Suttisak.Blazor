@@ -24,9 +24,9 @@
 .app-grid ::deep tbody tr:last-child td { border-block-end: 0; }
 .app-grid ::deep .col-header-content { display: flex; align-items: center; gap: .35rem; }
 .app-grid ::deep .col-title { display: flex; min-width: 0; flex: 1; align-items: center; gap: .35rem; padding: .2rem .3rem; border: 0; border-radius: .35rem; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; }
-.app-grid ::deep button.col-title { cursor: pointer; }
-.app-grid ::deep button.col-title:hover { color: var(--app-foreground); background: var(--app-surface-hover); }
-.app-grid ::deep button.col-title:focus-visible,
+.app-grid ::deep :is(a[href], button).col-title { cursor: pointer; text-decoration: none; }
+.app-grid ::deep :is(a[href], button).col-title:hover { color: var(--app-foreground); background: var(--app-surface-hover); }
+.app-grid ::deep :is(a[href], button).col-title:focus-visible,
 .app-grid ::deep .col-options-button:focus-visible,
 .app-grid ::deep .app-grid__checkbox:focus-visible { outline: 2px solid var(--app-focus-ring); outline-offset: 2px; }
 .app-grid ::deep .col-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -340,6 +340,12 @@ pixels of the grid container), the grid shows a labeled card list. Use
 `AppGridPropertyColumn` / `AppGridTemplateColumn` for compact sorting; raw
 QuickGrid columns remain supported in table mode.
 
+Sortable headers link to the current view with `sort` and `direction` in the URL.
+On a page with several grids, give each additional grid its own stable prefix,
+such as `QueryParameterNameOptions='@(new QueryParameterNameOptions("visits_"))'`
+from `Microsoft.AspNetCore.Components.QuickGrid`. The custom `AppGridPaginator`
+keeps the page index in its supplied `PaginationState`.
+
 Cards require `Pagination` and do not support `Virtualize="true"`. They reuse
 QuickGrid's current page and sort, and keep selection across resize. Supply a
 stable `ItemKey` and compose `AppGridPaginator` with the same `PaginationState`.

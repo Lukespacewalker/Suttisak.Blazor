@@ -5,14 +5,19 @@ using Bunit;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Forms.Mapping;
+using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using OptionsFactory = Microsoft.Extensions.Options.Options;
 using Suttisak.Blazor.Identity;
 using Suttisak.Blazor.Identity.Pages.Identity;
 using Suttisak.Blazor.Identity.Pages.Identity.Manage;
+using Suttisak.Blazor.Identity.Region.Identity;
 using Suttisak.Blazor.UserInterface.Layouts.Shared;
 using Suttisak.Blazor.UserInterface.Services;
 
@@ -20,6 +25,179 @@ namespace Suttisak.Blazor.UserInterface.Tests;
 
 public sealed class IdentityPresentationQualityTests
 {
+    [Theory]
+    [InlineData(null)]
+    [InlineData("reader@example.test")]
+    public void Registration_renders_a_model_even_when_the_form_mapper_supplies_no_fields(string? email)
+    {
+        using var context = CreateManagementContext();
+        var model = email is null ? null : new RegistrationInput { Email = email };
+        context.Services.AddSupplyValueFromFormProvider();
+        context.Services.AddSingleton<IFormValueMapper>(new PostedFormValue<RegistrationInput>(model));
+        context.Services.AddSingleton<IUserStore<IdentityUser>, PresentationUserStore>();
+        context.Services.AddSingleton<IEmailSender<IdentityUser>, PresentationEmailSender>();
+
+        var cut = context.Render<RegistrationForm>();
+
+        var rendered = Assert.IsType<RegistrationInput>(cut.FindComponent<EditForm>().Instance.Model);
+        Assert.Equal(email, rendered.Email);
+        if (model is not null)
+            Assert.Same(model, rendered);
+    }
+
+    [Fact]
+    public void Registration_constructs_value_type_input_models()
+    {
+        Assert.Equal("default company", new StructRegistrationForm().Company);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void Registration_delivers_confirmation_independently_of_automatic_sign_in(bool requireConfirmation, bool sendEmail)
+    {
+        using var context = CreateManagementContext();
+        var navigation = new SubpathNavigationManager();
+        navigation.NavigateTo("Account/Register?returnUrl=profile");
+        context.Services.AddSingleton<NavigationManager>(navigation);
+        context.Services.AddSingleton<IUserStore<IdentityUser>, PresentationUserStore>();
+        var emailSender = new PresentationEmailSender();
+        context.Services.AddSingleton<IEmailSender<IdentityUser>>(emailSender);
+        context.Services.AddSupplyValueFromFormProvider();
+        context.Services.AddSingleton<IFormValueMapper>(new PostedFormValue<RegistrationInput>(
+            new() { Email = "reader@example.test" }));
+        var manager = context.Services.GetRequiredService<UserManager<IdentityUser>>();
+        manager.Options.SignIn.RequireConfirmedAccount = requireConfirmation;
+        var signIn = (PresentationSignInManager)context.Services.GetRequiredService<SignInManager<IdentityUser>>();
+        var cut = context.Render<RegistrationForm>(parameters => parameters.Add(page => page.SendEmail, sendEmail));
+
+        cut.Find("form").Submit();
+
+        Assert.Equal(requireConfirmation ? 0 : 1, signIn.SignInCalls);
+        var target = new Uri(navigation.Uri);
+        Assert.Equal(requireConfirmation ? "/tenant/Account/RegisterConfirmation" : "/tenant/profile", target.AbsolutePath);
+        if (requireConfirmation)
+        {
+            var query = QueryHelpers.ParseQuery(target.Query);
+            Assert.Equal("reader@example.test", query["email"].ToString());
+            Assert.Equal("profile", query["returnUrl"].ToString());
+        }
+        if (sendEmail)
+        {
+            var callback = new Uri(System.Net.WebUtility.HtmlDecode(Assert.Single(emailSender.ConfirmationLinks)));
+            Assert.Equal("/tenant/Account/ConfirmEmail", callback.AbsolutePath);
+            var query = QueryHelpers.ParseQuery(callback.Query);
+            Assert.NotEmpty(query["userId"].ToString());
+            Assert.NotEmpty(query["code"].ToString());
+            Assert.Equal("profile", query["returnUrl"].ToString());
+        }
+        else
+        {
+            Assert.Empty(emailSender.ConfirmationLinks);
+        }
+    }
+
+    [Fact]
+    public void Password_sign_in_navigates_to_the_two_factor_challenge_in_the_app()
+    {
+        using var context = CreateManagementContext();
+        var navigation = new SubpathNavigationManager();
+        navigation.NavigateTo("Account/Login?returnUrl=profile");
+        context.Services.AddSingleton<NavigationManager>(navigation);
+        context.Services.AddAntiforgery();
+        context.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+        context.Services.AddSupplyValueFromFormProvider();
+        context.Services.AddSingleton<IFormValueMapper>(new PostedFormValue<UsernamePasswordInputModel>(
+            new() { Username = "reader", Password = "test-password", RememberMe = true }));
+        var http = new DefaultHttpContext { RequestServices = context.Services };
+        http.Request.Method = HttpMethods.Post;
+        var cut = Render(context, typeof(Login<IdentityUser>), http);
+
+        cut.Find(".login-form").Submit();
+
+        var target = new Uri(navigation.Uri);
+        Assert.Equal("/tenant/Account/LoginWith2fa", target.AbsolutePath);
+        var query = QueryHelpers.ParseQuery(target.Query);
+        Assert.Equal("profile", query["returnUrl"].ToString());
+        Assert.True(bool.Parse(query["rememberMe"].ToString()));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Passkey_sign_in_handles_lockout_and_denied_confirmation(bool lockedOut)
+    {
+        using var context = CreateManagementContext();
+        var navigation = new SubpathNavigationManager();
+        navigation.NavigateTo("Account/Login");
+        context.Services.AddSingleton<NavigationManager>(navigation);
+        context.Services.AddAntiforgery();
+        context.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+        context.Services.AddSupplyValueFromFormProvider();
+        context.Services.AddSingleton<IFormValueMapper>(new PostedFormValue<PasskeyOutputModel>(
+            new() { CredentialJson = "test-credential" }));
+        var signIn = (PresentationSignInManager)context.Services.GetRequiredService<SignInManager<IdentityUser>>();
+        signIn.PasskeyResult = lockedOut ? SignInResult.LockedOut : SignInResult.NotAllowed;
+        var http = new DefaultHttpContext { RequestServices = context.Services };
+        http.Request.Method = HttpMethods.Post;
+        var cut = Render(context, typeof(Login<IdentityUser>), http);
+
+        cut.Find("passkey-submit").Closest("form")!.Submit();
+
+        Assert.Equal("test-credential", signIn.SubmittedCredential);
+        if (lockedOut)
+        {
+            Assert.Equal("/tenant/Account/Lockout", new Uri(navigation.Uri).AbsolutePath);
+        }
+        else
+        {
+            Assert.Equal("/tenant/Account/Login", new Uri(navigation.Uri).AbsolutePath);
+            Assert.Contains(Login_razor.InvalidLoginAttempt, cut.Find("[role='alert'] .feedback-banner__content").TextContent);
+        }
+    }
+
+    private sealed class PostedFormValue<T>(T? model) : IFormValueMapper where T : class
+    {
+        public bool CanMap(Type valueType, string scopeName, string? formName) => valueType == typeof(T);
+        public void Map(FormValueMappingContext context) => context.SetResult(model);
+    }
+
+    private sealed class RegistrationInput
+    {
+        public string? Email { get; init; }
+    }
+
+    private sealed class RegistrationForm : RegistrationPage<IdentityUser, RegistrationInput>
+    {
+        [Parameter] public bool SendEmail { get; set; }
+        protected override bool SendsConfirmationEmail => SendEmail;
+        protected override IdentityUser CreateUser() => new();
+        protected override string GetEmail(RegistrationInput input) => input.Email!;
+        protected override string GetPassword(RegistrationInput input) => "test-password";
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            builder.OpenComponent<EditForm>(0);
+            builder.AddComponentParameter(1, nameof(EditForm.Model), Input);
+            builder.AddComponentParameter(2, nameof(EditForm.OnValidSubmit), EventCallback.Factory.Create<EditContext>(this, RegisterUserAsync));
+            builder.CloseComponent();
+        }
+    }
+
+    private struct StructRegistrationInput()
+    {
+        public string Company { get; } = "default company";
+    }
+
+    private sealed class StructRegistrationForm : RegistrationPage<IdentityUser, StructRegistrationInput>
+    {
+        public string Company => Input.Company;
+        protected override IdentityUser CreateUser() => new();
+        protected override string GetEmail(StructRegistrationInput input) => throw new NotSupportedException();
+        protected override string GetPassword(StructRegistrationInput input) => throw new NotSupportedException();
+    }
+
     [Theory]
     [InlineData(true, "/Account/Manage/ChangePassword")]
     [InlineData(false, "/Account/Manage/SetPassword")]
@@ -270,13 +448,16 @@ public sealed class IdentityPresentationQualityTests
     // Only the external account lookups are replaced; the real page, layout, cards,
     // links, forms and feedback render through their production components.
     private sealed class PresentationUserManager() : UserManager<IdentityUser>(
-        new UnusedUserStore(), null!, null!, null!, null!, null!, null!, null!, NullLogger<UserManager<IdentityUser>>.Instance)
+        new PresentationUserStore(), null!, null!, null!, null!, null!, null!, null!, NullLogger<UserManager<IdentityUser>>.Instance)
     {
         public bool HasPassword { get; init; }
         public bool TwoFactorEnabled { get; init; }
         public bool? EmailConfirmed { get; set; } = true;
         public int ResetTokensIssued { get; private set; }
         public override bool SupportsUserEmail => true;
+        public override Task<IdentityResult> CreateAsync(IdentityUser user, string password) => Task.FromResult(IdentityResult.Success);
+        public override Task<string> GetUserIdAsync(IdentityUser user) => Task.FromResult(user.Id);
+        public override Task<string> GenerateEmailConfirmationTokenAsync(IdentityUser user) => Task.FromResult("presentation-confirmation-token");
         public override Task<string?> GetEmailAsync(IdentityUser user) => Task.FromResult(user.Email);
         public override Task<string?> GetUserNameAsync(IdentityUser user) => Task.FromResult(user.UserName);
         public override Task<IdentityUser?> GetUserAsync(ClaimsPrincipal principal) => Task.FromResult<IdentityUser?>(new IdentityUser("presentation-user"));
@@ -301,6 +482,22 @@ public sealed class IdentityPresentationQualityTests
         OptionsFactory.Create(new IdentityOptions()), NullLogger<SignInManager<IdentityUser>>.Instance,
         new AuthenticationSchemeProvider(OptionsFactory.Create(new AuthenticationOptions())), new DefaultUserConfirmation<IdentityUser>())
     {
+        public SignInResult PasskeyResult { get; set; } = SignInResult.Failed;
+        public int SignInCalls { get; private set; }
+        public override Task SignInAsync(IdentityUser user, bool isPersistent, string? authenticationMethod = null)
+        {
+            SignInCalls++;
+            return Task.CompletedTask;
+        }
+        public override Task<SignInResult> PasswordSignInAsync(string userName, string password, bool isPersistent, bool lockoutOnFailure)
+            => Task.FromResult(SignInResult.TwoFactorRequired);
+        public string? SubmittedCredential { get; private set; }
+        public override Task<SignInResult> PasskeySignInAsync(string credentialJson)
+        {
+            SubmittedCredential = credentialJson;
+            return Task.FromResult(PasskeyResult);
+        }
+
         public override Task<bool> IsTwoFactorClientRememberedAsync(IdentityUser user) => Task.FromResult(true);
         public override Task<IdentityUser?> GetTwoFactorAuthenticationUserAsync() => Task.FromResult<IdentityUser?>(null);
     }
@@ -308,7 +505,12 @@ public sealed class IdentityPresentationQualityTests
     private sealed class PresentationEmailSender : IEmailSender<IdentityUser>
     {
         public List<string> ResetLinks { get; } = [];
-        public Task SendConfirmationLinkAsync(IdentityUser user, string email, string confirmationLink) => throw new NotSupportedException();
+        public List<string> ConfirmationLinks { get; } = [];
+        public Task SendConfirmationLinkAsync(IdentityUser user, string email, string confirmationLink)
+        {
+            ConfirmationLinks.Add(confirmationLink);
+            return Task.CompletedTask;
+        }
         public Task SendPasswordResetCodeAsync(IdentityUser user, string email, string resetCode) => throw new NotSupportedException();
         public Task SendPasswordResetLinkAsync(IdentityUser user, string email, string resetLink)
         {
@@ -324,12 +526,27 @@ public sealed class IdentityPresentationQualityTests
         protected override void NavigateToCore(string uri, NavigationOptions options) => Uri = ToAbsoluteUri(uri).AbsoluteUri;
     }
 
-    private sealed class UnusedUserStore : IUserStore<IdentityUser>
+    private sealed class PresentationUserStore : IUserEmailStore<IdentityUser>
     {
         public void Dispose() { }
         public Task<string> GetUserIdAsync(IdentityUser user, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<string?> GetUserNameAsync(IdentityUser user, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task SetUserNameAsync(IdentityUser user, string? userName, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task SetUserNameAsync(IdentityUser user, string? userName, CancellationToken cancellationToken)
+        {
+            user.UserName = userName;
+            return Task.CompletedTask;
+        }
+        public Task SetEmailAsync(IdentityUser user, string? email, CancellationToken cancellationToken)
+        {
+            user.Email = email;
+            return Task.CompletedTask;
+        }
+        public Task<string?> GetEmailAsync(IdentityUser user, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<bool> GetEmailConfirmedAsync(IdentityUser user, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task SetEmailConfirmedAsync(IdentityUser user, bool confirmed, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IdentityUser?> FindByEmailAsync(string normalizedEmail, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<string?> GetNormalizedEmailAsync(IdentityUser user, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task SetNormalizedEmailAsync(IdentityUser user, string? normalizedEmail, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<string?> GetNormalizedUserNameAsync(IdentityUser user, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task SetNormalizedUserNameAsync(IdentityUser user, string? normalizedName, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<IdentityResult> CreateAsync(IdentityUser user, CancellationToken cancellationToken) => throw new NotSupportedException();

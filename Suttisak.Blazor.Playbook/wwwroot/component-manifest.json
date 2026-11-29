@@ -1376,7 +1376,7 @@
       "category": "Data \u0026 display",
       "status": "stable",
       "coverage": "interactive",
-      "summary": "Typed data grid with virtualized tables or opt-in paged cards in narrow containers. Includes comparison, record-card, and summary-detail examples.",
+      "summary": "Typed data grid with linkable column sorting, virtualized tables, and paged cards in narrow containers. Grids on the same page can use distinct sort query parameters.",
       "tags": [
         "data",
         "grid",

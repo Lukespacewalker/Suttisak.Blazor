@@ -106,6 +106,7 @@ public sealed class AppGridCompactTests
         var table = context.Render<AppGrid<Row>>(p => p
             .Add(x => x.ItemsProvider, provider).Add(x => x.ChildContent, Columns)
             .Add(x => x.Pagination, new PaginationState { ItemsPerPage = 2 })
+            .Add(x => x.QueryParameterNameOptions, new QueryParameterNameOptions("table_"))
             .Add(x => x.ItemKey, row => row.Id).Add(x => x.SelectionMode, AppGridSelectionMode.Multiple));
         table.WaitForAssertion(() => Assert.Equal(2, table.FindAll("tbody tr.app-grid__data-row").Count));
         var initialTableCalls = calls;

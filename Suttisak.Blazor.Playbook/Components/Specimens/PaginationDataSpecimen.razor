@@ -14,7 +14,7 @@
                     <AppGridPropertyColumn TGridItem="PageRecord" TProperty="int"
                                            Property="@(record => record.Id)" Title="ID" />
                     <AppGridPropertyColumn TGridItem="PageRecord" TProperty="string"
-                                           Property="@(record => record.Name)" Title="Record" />
+                                           Property="@(record => record.Name)" Title="Record" Sortable="true" />
                     </AppGrid>
                 </ChildContent>
                 <Pagination>
@@ -35,9 +35,10 @@
                          ItemSize="44"
                          OverscanCount="@_overscan"
                          Style="height: 12rem"
+                         QueryParameterNameOptions="@VirtualGridQuery"
                          AriaLabel="Virtual records table">
                     <PropertyColumn TGridItem="PageRecord" TProp="int" Property="@(record => record.Id)" Title="ID" />
-                    <PropertyColumn TGridItem="PageRecord" TProp="string" Property="@(record => record.Name)" Title="Record" />
+                    <PropertyColumn TGridItem="PageRecord" TProp="string" Property="@(record => record.Name)" Title="Record" Sortable="true" />
                     <PropertyColumn TGridItem="PageRecord" TProp="string" Property="@(record => record.Status)" Title="Status" />
                 </AppGrid>
             </AppGridShell>
@@ -77,6 +78,7 @@
 @code {
     [Parameter, EditorRequired] public string Viewport { get; set; } = "desktop";
 
+    private static readonly QueryParameterNameOptions VirtualGridQuery = new("virtual_");
     private readonly PaginationState _pagination = new() { ItemsPerPage = 2 };
     private readonly PaginationState _loadingPagination = new() { ItemsPerPage = 10 };
     private string _recordSet = "small";
