@@ -23,8 +23,14 @@ public abstract class RegistrationPage<TUser, TInput> : ComponentBase
     [Inject] protected NavigationManager NavigationManager { get; set; } = null!;
     [Inject] protected IdentityRedirectManager RedirectManager { get; set; } = null!;
 
+    private TInput? _input = new();
+
     [SupplyParameterFromForm]
-    protected TInput Input { get; set; } = new();
+    protected TInput Input
+    {
+        get => _input ??= new();
+        set => _input = value;
+    }
 
     [SupplyParameterFromQuery]
     protected string? ReturnUrl { get; set; }
@@ -77,11 +83,15 @@ public abstract class RegistrationPage<TUser, TInput> : ComponentBase
         {
             var userId = await UserManager.GetUserIdAsync(user);
             var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(await UserManager.GenerateEmailConfirmationTokenAsync(user)));
-            var callbackUrl = NavigationManager.GetUriWithQueryParameters(NavigationManager.ToAbsoluteUri(IdentityRoutes.Account.ConfirmEmail).AbsoluteUri,
+            var callbackUrl = NavigationManager.GetUriWithQueryParameters(NavigationManager.ToAbsoluteUri("Account/ConfirmEmail").AbsoluteUri,
                 new Dictionary<string, object?> { ["userId"] = userId, ["code"] = code, ["returnUrl"] = ReturnUrl });
             await EmailSender.SendConfirmationLinkAsync(user, email, HtmlEncoder.Default.Encode(callbackUrl));
-            if (UserManager.Options.SignIn.RequireConfirmedAccount)
-                RedirectManager.RedirectTo(IdentityRoutes.Account.RegisterConfirmation, new Dictionary<string, object?> { ["email"] = email, ["returnUrl"] = ReturnUrl });
+        }
+
+        if (UserManager.Options.SignIn.RequireConfirmedAccount)
+        {
+            RedirectManager.RedirectTo("Account/RegisterConfirmation", new Dictionary<string, object?> { ["email"] = email, ["returnUrl"] = ReturnUrl });
+            return;
         }
 
         await SignInManager.SignInAsync(user, isPersistent: false);

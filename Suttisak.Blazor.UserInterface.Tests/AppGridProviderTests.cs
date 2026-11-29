@@ -51,7 +51,8 @@ public sealed class AppGridProviderTests
             .Add(component => component.SelectedItemsChanged, value => selected = value)
             .Add(component => component.ChildContent, Columns()));
         cut.WaitForAssertion(() => Assert.Equal(3, pagination.TotalItemCount));
-        cut.Find("button.col-title").Click();
+        var sortLink = cut.Find("a.col-title[href]");
+        await cut.InvokeAsync(() => context.Services.GetRequiredService<NavigationManager>().NavigateTo(sortLink.GetAttribute("href")!));
         cut.WaitForAssertion(() => Assert.Contains("Alpha", cut.Find("tbody tr").TextContent));
         await cut.InvokeAsync(() => pagination.SetCurrentPageIndexAsync(1));
         cut.WaitForAssertion(() => Assert.Contains("Zulu", cut.Find("tbody tr").TextContent));

@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.QuickGrid;
+using Microsoft.Extensions.DependencyInjection;
 using Suttisak.Blazor.UserInterface.Components.Common;
 
 namespace Suttisak.Blazor.UserInterface.Tests;
@@ -24,7 +25,8 @@ public sealed class AppGridActionPlacementTests
             .Add(component => component.SelectedItemsChanged, value => selected = value)
             .Add(component => component.ChildContent, GridColumns()));
 
-        cut.Find("button.col-title").Click();
+        var sortLink = cut.Find("a.col-title[href]");
+        await cut.InvokeAsync(() => context.Services.GetRequiredService<NavigationManager>().NavigateTo(sortLink.GetAttribute("href")!));
         cut.WaitForAssertion(() => Assert.Contains("Alpha", cut.Find("tbody tr").TextContent));
         cut.Find("thead input[type=checkbox]").Change(true);
         Assert.Equal(new[] { 2, 3 }, selected.Select(row => row.Id).Order().ToArray());

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.QuickGrid;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.JSInterop;
 
 namespace Suttisak.Blazor.UserInterface.Components.Common;
@@ -26,6 +27,27 @@ public partial class AppGrid<TGridItem>
     private bool _disposed;
     private IEnumerable<AppGridColumn<TGridItem>> SortableColumns => _columns.Where(column => column.SupportsSorting);
     private int SortColumnIndex => _sortColumn is AppGridColumn<TGridItem> column ? _columns.IndexOf(column) : -1;
+
+    // Re-render the header, cards and feedback when a provider request changes.
+    // Resupplying QuickGrid parameters while its first paged load is pending
+    // can instead cancel and restart that same request.
+    private RenderFragment RenderProviderContent(RenderFragment content) => builder =>
+    {
+        builder.OpenComponent<ProviderContent>(0);
+        builder.AddAttribute(1, nameof(ProviderContent.Grid), this);
+        builder.AddAttribute(2, nameof(ProviderContent.ChildContent), content);
+        builder.CloseComponent();
+    };
+
+    private sealed class ProviderContent : ComponentBase, IDisposable
+    {
+        [Parameter] public AppGrid<TGridItem> Grid { get; set; } = default!;
+        [Parameter] public RenderFragment? ChildContent { get; set; }
+
+        protected override void OnInitialized() => Grid.ProviderStateChanged += StateHasChanged;
+        protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, ChildContent);
+        public void Dispose() => Grid.ProviderStateChanged -= StateHasChanged;
+    }
 
     private void ValidateCompactLayout()
     {

@@ -2,12 +2,12 @@
 
 # Suttisak.Blazor
 
-**A source-available Blazor design system, executable component workbench, and reusable identity toolkit for .NET 10.**
+**A source-available Blazor design system, executable component workbench, and reusable identity toolkit for .NET 11.**
 
 [![CI](https://github.com/Lukespacewalker/Suttisak.Blazor/actions/workflows/ci.yaml/badge.svg?branch=master)](https://github.com/Lukespacewalker/Suttisak.Blazor/actions/workflows/ci.yaml)
 [![Secret scan](https://github.com/Lukespacewalker/Suttisak.Blazor/actions/workflows/secret-scan.yaml/badge.svg?branch=master)](https://github.com/Lukespacewalker/Suttisak.Blazor/actions/workflows/secret-scan.yaml)
 [![Latest release](https://img.shields.io/github/v/release/Lukespacewalker/Suttisak.Blazor?display_name=tag&sort=semver)](https://github.com/Lukespacewalker/Suttisak.Blazor/releases)
-[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4)](https://dotnet.microsoft.com/)
+[![.NET 11](https://img.shields.io/badge/.NET-11.0-512BD4)](https://dotnet.microsoft.com/)
 [![Dependabot](https://img.shields.io/badge/Dependabot-enabled-025E8C?logo=dependabot)](.github/dependabot.yml)
 [![Source available](https://img.shields.io/badge/license-source--available-F59E0B)](#copyright-and-use)
 
@@ -47,7 +47,7 @@ The Playbook maintains a metadata-driven public component catalog with stable de
 
 Prerequisites:
 
-- .NET SDK 10
+- .NET SDK 11
 - Node.js 24 only when running the browser test suite
 
 ```bash
@@ -106,12 +106,14 @@ isolated-preview controls apply to all four appearances.
 
 ### Consume a package
 
-Packages are currently distributed through GitHub Packages. Configure the GitHub NuGet feed for your account, then reference the package needed by the host application.
+UserInterface 2.0 and Identity, Identity.Core, and Icons 1.0 require a host targeting `net11.0` or later. Upgrade the host and its ASP.NET Core packages together. ASP.NET Core 11 applies the configured account-confirmation and lockout policies to passkey sign-in as well as password sign-in.
+
+Configure the GitHub Packages NuGet feed for your account, then reference the packages your host uses.
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Suttisak.Blazor.UserInterface" Version="1.0.42" />
-  <PackageReference Include="Suttisak.Blazor.Identity" Version="0.9.9" />
+  <PackageReference Include="Suttisak.Blazor.UserInterface" Version="2.0.0" />
+  <PackageReference Include="Suttisak.Blazor.Identity" Version="1.0.0" />
 </ItemGroup>
 ```
 
@@ -271,7 +273,7 @@ Wrap the application router with `IdentityUiProvider` to add application-owned b
 
 | Gate | Scope |
 |---|---|
-| Solution build | All projects on .NET 10 |
+| Solution build | Runtime libraries and hosts on .NET 11, source generators on .NET Standard 2.0 |
 | bUnit | Fast shared-component and token-contract behavior |
 | Playwright | Compiled WebAssembly application in Chromium |
 | axe | Serious and critical WCAG regressions |

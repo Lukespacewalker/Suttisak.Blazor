@@ -16,6 +16,23 @@ test('AppGridPaginator exposes runtime API metadata and starts at the first boun
   await expect(pagination.locator('.app-grid-paginator__summary')).toHaveText('Showing 1–2 of 6 rows');
 });
 
+test('two grids with the same column title keep independent sort links', async ({ page }) => {
+  await page.goto(paginatorRoute);
+  const paged = page.getByRole('table', { name: 'Paged records table' });
+  const virtual = page.getByRole('table', { name: 'Virtual records table' });
+  const pagedSort = paged.getByRole('link', { name: 'Record', exact: true });
+  const virtualSort = virtual.getByRole('link', { name: 'Record', exact: true });
+
+  await pagedSort.click();
+  await virtualSort.click();
+  await virtualSort.click();
+  await expect(page).toHaveURL(url =>
+    url.searchParams.get('direction') === 'asc' && url.searchParams.get('virtual_direction') === 'desc');
+  await page.reload();
+  await expect(paged.locator('tbody tr').first()).toContainText('Annual surveillance');
+  await expect(virtual.locator('tbody tr').first()).toContainText('Wellness cohort');
+});
+
 test('AppGridPaginator moves with buttons and direct page entry while clamping boundaries', async ({ page }) => {
   await page.goto(paginatorRoute);
 

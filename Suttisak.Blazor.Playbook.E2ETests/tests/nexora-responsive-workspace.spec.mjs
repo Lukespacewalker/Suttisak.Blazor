@@ -60,7 +60,7 @@ for (const mode of ['light', 'dark']) {
       await search.fill('Annual hearing');
       await expect(shell.getByText('1 of 6 records', { exact: true })).toBeVisible();
       await shell.getByRole('button', { name: 'Clear search', exact: true }).click();
-      const sort = shell.getByRole('button', { name: 'Record', exact: true });
+      const sort = shell.getByRole('link', { name: 'Record', exact: true });
       await sort.focus();
       await sort.press('Enter');
       await expect(sort.locator('..').locator('..')).toHaveAttribute('aria-sort', /ascending|descending/);
